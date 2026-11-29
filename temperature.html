@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ロードスター 温度モニター</title>
+  <style>
+    body {
+      margin: 0;
+      color: #f3f6fb;
+      background: #10151d;
+      font-family: system-ui, sans-serif;
+    }
+    main {
+      max-width: 48rem;
+      margin: auto;
+      padding: 1.25rem;
+    }
+    h1 { font-size: 1.5rem; }
+    p { color: #b7c4d4; }
+    .gauges {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    .gauge {
+      padding: 1rem;
+      border-radius: 0.75rem;
+      background: #1d2836;
+    }
+    h2 {
+      margin: 0 0 0.5rem;
+      font-size: 1rem;
+    }
+    output {
+      color: #9edbff;
+      font-size: 2rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 480px) {
+      .gauges { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>ロードスター 温度モニター</h1>
+    <p>表示テスト中：センサーの実測値はまだ表示していません</p>
+    <div class="gauges">
+      <section class="gauge">
+        <h2>外気温</h2>
+        <output id="temp-outside">-- °C</output>
+      </section>
+      <section class="gauge">
+        <h2>車内</h2>
+        <output id="temp-cabin">-- °C</output>
+      </section>
+      <section class="gauge">
+        <h2>吸気温度</h2>
+        <output id="temp-intake">-- °C</output>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
