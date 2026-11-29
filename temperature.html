@@ -46,7 +46,8 @@
 <body>
   <main>
     <h1>ロードスター 温度モニター</h1>
-    <p>表示テスト中：センサーの実測値はまだ表示していません</p>
+    <button id="connect-temp" type="button">温度計に接続</button>
+<p id="temp-status" role="status">Bluetooth未接続</p>
     <div class="gauges">
       <section class="gauge">
         <h2>外気温</h2>
@@ -62,5 +63,66 @@
       </section>
     </div>
   </main>
+  <script>
+  const serviceId = "7b9e1000-e75d-4ee5-a69d-1d301dc94000";
+  const dataId = "7b9e1001-e75d-4ee5-a69d-1d301dc94000";
+  const button = document.getElementById("connect-temp");
+  const status = document.getElementById("temp-status");
+  const fields = ["temp-outside", "temp-cabin", "temp-intake"]
+    .map(id => document.getElementById(id));
+
+  function clearTemperatures() {
+    fields.forEach(field => { field.textContent = "-- °C"; });
+  }
+
+  function showTemperatures(event) {
+    const data = event.target.value;
+    if (data.byteLength !== 6) return;
+
+    fields.forEach((field, index) => {
+      const value = data.getInt16(index * 2, true);
+      field.textContent = value === -32768
+        ? "-- °C"
+        : `${(value / 10).toFixed(1)} °C`;
+    });
+    status.textContent = "接続中：温度を受信しています";
+  }
+
+  button.addEventListener("click", async () => {
+    if (!navigator.bluetooth) {
+      status.textContent = "このブラウザーはWeb Bluetoothに対応していません。";
+      return;
+    }
+
+    button.disabled = true;
+    status.textContent = "温度計を探しています…";
+    let device;
+
+    try {
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ name: "ROADSTER-TEMP" }],
+        optionalServices: [serviceId]
+      });
+
+      device.addEventListener("gattserverdisconnected", () => {
+        clearTemperatures();
+        status.textContent = "切断されました。もう一度接続できます。";
+        button.disabled = false;
+      }, { once: true });
+
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(serviceId);
+      const characteristic = await service.getCharacteristic(dataId);
+      characteristic.addEventListener("characteristicvaluechanged", showTemperatures);
+      status.textContent = "接続しました。最初の測定値を待っています…";
+      await characteristic.startNotifications();
+    } catch (error) {
+      if (device && device.gatt.connected) device.gatt.disconnect();
+      clearTemperatures();
+      status.textContent = `接続できませんでした：${error.message}`;
+      button.disabled = false;
+    }
+  });
+</script>
 </body>
 </html>
