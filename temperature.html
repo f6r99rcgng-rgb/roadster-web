@@ -88,41 +88,73 @@
     status.textContent = "接続中：温度を受信しています";
   }
 
-  button.addEventListener("click", async () => {
-    if (!navigator.bluetooth) {
-      status.textContent = "このブラウザーはWeb Bluetoothに対応していません。";
-      return;
+button.addEventListener("click", async () => {
+  if (!navigator.bluetooth) {
+    status.textContent = "このブラウザーはWeb Bluetoothに対応していません。";
+    return;
+  }
+
+  button.disabled = true;
+  let step = "機器の選択";
+  let device;
+  let characteristic;
+  let ready = false;
+  let received = false;
+
+  function onTemperature(event) {
+    if (event.target.value.byteLength !== 6) return;
+    received = true;
+    showTemperatures(event);
+  }
+
+  function onDisconnected() {
+    clearTemperatures();
+    characteristic?.removeEventListener("characteristicvaluechanged", onTemperature);
+    status.textContent = ready
+      ? "通知開始後にBluetoothが切断されました。"
+      : `「${step}」の途中でBluetoothが切断されました。`;
+    if (ready) button.disabled = false;
+  }
+
+  status.textContent = "一覧から ROADSTER-TEMP を選んでください。";
+
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [serviceId]
+    });
+
+    device.addEventListener("gattserverdisconnected", onDisconnected, { once: true });
+
+    step = "Bluetooth接続";
+    const server = await device.gatt.connect();
+
+    step = "温度サービスの取得";
+    const service = await server.getPrimaryService(serviceId);
+
+    step = "温度データの受信口の取得";
+    characteristic = await service.getCharacteristic(dataId);
+
+    step = "温度通知の開始";
+    characteristic.addEventListener("characteristicvaluechanged", onTemperature);
+    await characteristic.startNotifications();
+    if (!device.gatt.connected) {
+      throw new Error("通知開始の直後に切断されました");
     }
 
-    button.disabled = true;
-    status.textContent = "温度計を探しています…";
-    let device;
-
-    try {
-      device = await navigator.bluetooth.requestDevice({
-        acceptAllDevices: true,
-  optionalServices: [serviceId]
-      });
-
-      device.addEventListener("gattserverdisconnected", () => {
-        clearTemperatures();
-        status.textContent = "切断されました。もう一度接続できます。";
-        button.disabled = false;
-      }, { once: true });
-
-      const server = await device.gatt.connect();
-      const service = await server.getPrimaryService(serviceId);
-      const characteristic = await service.getCharacteristic(dataId);
-      characteristic.addEventListener("characteristicvaluechanged", showTemperatures);
-      status.textContent = "接続しました。最初の測定値を待っています…";
-      await characteristic.startNotifications();
-    } catch (error) {
-      if (device && device.gatt.connected) device.gatt.disconnect();
-      clearTemperatures();
-      status.textContent = `接続できませんでした：${error.message}`;
-      button.disabled = false;
+    ready = true;
+    if (!received) {
+      status.textContent = "通知を開始しました。最初の測定値を待っています…";
     }
-  });
+  } catch (error) {
+    characteristic?.removeEventListener("characteristicvaluechanged", onTemperature);
+    device?.removeEventListener("gattserverdisconnected", onDisconnected);
+    if (device?.gatt?.connected) device.gatt.disconnect();
+    clearTemperatures();
+    status.textContent = `「${step}」で失敗：${error.message}`;
+    button.disabled = false;
+  }
+});
 </script>
 </body>
 </html>
